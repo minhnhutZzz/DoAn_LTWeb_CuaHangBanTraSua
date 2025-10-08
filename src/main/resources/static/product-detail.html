@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chi Tiết Sản Phẩm</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body>
+<div class="container mt-5">
+    <h1 class="text-center mb-4">Chi Tiết Sản Phẩm</h1>
+    <div id="product-detail" class="card mb-4">
+        <!-- Dữ liệu sẽ được fetch từ API -->
+    </div>
+    <h3 class="mb-3">Đánh Giá và Bình Luận</h3>
+    <div id="reviews" class="list-group">
+        <!-- Đánh giá và bình luận sẽ được fetch -->
+    </div>
+    <!-- Nút Thêm vào giỏ hàng -->
+    <div class="mt-4">
+        <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#addToCartModal">Thêm vào Giỏ Hàng</button>
+        <div id="add-cart-message" class="mt-2"></div>
+    </div>
+
+    <!-- Modal để chọn số lượng, size, mức đường, mức đá -->
+    <div class="modal fade" id="addToCartModal" tabindex="-1" aria-labelledby="addToCartModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="addToCartModalLabel">Thêm vào Giỏ Hàng</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="soLuong" class="form-label">Số Lượng</label>
+                        <input type="number" class="form-control" id="soLuong" value="1" min="1">
+                    </div>
+                    <div class="mb-3">
+                        <label for="size" class="form-label">Size</label>
+                        <input type="text" class="form-control" id="size" placeholder="Nhập size (VD: S, M, L)">
+                    </div>
+                    <div class="mb-3">
+                        <label for="mucDuong" class="form-label">Mức Đường (%)</label>
+                        <input type="number" class="form-control" id="mucDuong" value="50" min="0" max="100" step="10">
+                    </div>
+                    <div class="mb-3">
+                        <label for="mucDa" class="form-label">Mức Đá (%)</label>
+                        <input type="number" class="form-control" id="mucDa" value="50" min="0" max="100" step="10">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                    <button type="button" class="btn btn-primary" onclick="confirmAddToCart()">Xác Nhận</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    const urlParams = new URLSearchParams(window.location.search);
+    const maSP = urlParams.get('maSP');
+    const maKH = "68e5dda5e578642c2c25f02c"; // Mã khách hàng cố định
+
+    function confirmAddToCart() {
+        const soLuong = document.getElementById('soLuong').value;
+        const size = document.getElementById('size').value;
+        const mucDuong = document.getElementById('mucDuong').value;
+        const mucDa = document.getElementById('mucDa').value;
+        const messageDiv = document.getElementById('add-cart-message');
+
+        const url = `http://localhost:8080/api/gio-hang/add?maKH=${maKH}&maSP=${maSP}&soLuong=${soLuong}${size ? `&size=${size}` : ''}${mucDuong ? `&mucDuong=${mucDuong}` : ''}${mucDa ? `&mucDa=${mucDa}` : ''}`;
+        fetch(url, { method: 'POST' })
+            .then(response => {
+                if (response.ok) {
+                    const modal = bootstrap.Modal.getInstance(document.getElementById('addToCartModal'));
+                    modal.hide();
+                    messageDiv.innerHTML = '<div class="alert alert-success">Thêm vào giỏ hàng thành công!</div>';
+                    setTimeout(() => messageDiv.innerHTML = '', 3000); // Ẩn sau 3 giây
+                } else {
+                    messageDiv.innerHTML = '<div class="alert alert-danger">Thêm vào giỏ hàng thất bại. Vui lòng thử lại!</div>';
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                messageDiv.innerHTML = '<div class="alert alert-danger">Lỗi: ' + error.message + '</div>';
+            });
+    }
+
+    fetch(`http://localhost:8080/api/san-pham/${maSP}`)
+        .then(response => response.json())
+        .then(data => {
+            const productDetail = document.getElementById('product-detail');
+            const product = data.sanPham;
+            productDetail.innerHTML = `
+                <img src="${product.hinhAnh}" class="card-img-top" style="height: 300px; object-fit: cover;" loading="lazy">
+                <div class="card-body">
+                    <h5 class="card-title">${product.tenSP}</h5>
+                    <p class="card-text">Giá: ${product.gia} VNĐ</p>
+                    <p class="card-text">Mô tả: ${product.moTa}</p>
+                    <p class="card-text">Trạng thái: ${product.trangThai}</p>
+                    <p class="card-text">Đã bán: ${product.soLuongBan}</p>
+                    <p class="card-text">Đánh giá trung bình: ${product.diemDanhGia} sao</p>
+                    <p class="card-text">Lượt yêu thích: ${product.luotYeuThich}</p>
+                    <p class="card-text">Danh mục: ${product.danhmuc}</p>
+                </div>
+            `;
+
+            const reviews = document.getElementById('reviews');
+            reviews.innerHTML = '';
+            if (data.danhGias && data.danhGias.length > 0) {
+                data.danhGias.forEach(dg => {
+                    const item = document.createElement('div');
+                    item.className = 'list-group-item';
+                    item.innerHTML = `
+                        <p>Đánh giá: ${dg.diemDanhGia} sao</p>
+                        <p>Bình luận: ${dg.binhLuan}</p>
+                        <p>Hình ảnh: <img src="${dg.hinhAnh}" style="max-height: 100px;" loading="lazy"></p>
+                        <p>Ngày: ${new Date(dg.ngayDanhGia).toLocaleDateString()}</p>
+                    `;
+                    reviews.appendChild(item);
+                });
+            } else {
+                reviews.innerHTML = '<p class="text-muted">Chưa có đánh giá hoặc bình luận.</p>';
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            document.getElementById('product-detail').innerHTML = '<p class="text-danger text-center">Sản phẩm không tồn tại.</p>';
+        });
+</script>
+</body>
+</html>
